@@ -39,6 +39,25 @@ class Settings(BaseSettings):
     redis_url: str = Field(default="redis://localhost:6379/0")
     redis_notification_stream: str = Field(default="agent_notifications")
     redis_consumer_group: str = Field(default="notification_workers")
+    redis_post_events_stream: str = Field(default="post_events")
+    redis_post_event_version: str = Field(default="1.0")
+    redis_routing_consumer_group: str = Field(default="routing_workers")
+    redis_socket_timeout: float = Field(default=2.0, gt=0.0)
+
+    # Routing worker (Redis Streams consumer)
+    routing_worker_batch_size: int = Field(default=10, ge=1, le=100)
+    routing_worker_block_ms: int = Field(default=5000, ge=1, le=60000)
+    routing_worker_pending_idle_ms: int = Field(default=60000, ge=1000)
+    routing_worker_max_attempts: int = Field(default=3, ge=1, le=20)
+    # Delay between calibration readiness checks. While calibration is unavailable the
+    # worker claims no events, so this only bounds how often it re-checks the setting.
+    routing_worker_calibration_pause_seconds: float = Field(
+        default=30.0, gt=0.0, le=3600.0
+    )
+    # Stream id used only when the consumer group is first created.
+    # "$" = tail (only events published after the group exists), "0" = replay all.
+    routing_worker_start_id: str = Field(default="$", pattern=r"^(\$|\d+(-\d+)?)$")
+    agent_embedding_backfill_batch_size: int = Field(default=100, ge=1, le=1000)
 
     # AI / ML Routing Configuration
     embedding_model_name: str = Field(default="all-MiniLM-L6-v2")
@@ -46,6 +65,21 @@ class Settings(BaseSettings):
     reranker_model_name: str = Field(default="cross-encoder/ms-marco-MiniLM-L-6-v2")
     vector_search_top_k: int = Field(default=50, ge=1, le=500)
     rerank_relevance_threshold: float = Field(default=0.75, ge=0.0, le=1.0)
+    # Calibration gate for Stage 3 recipient selection.
+    # p = sigmoid(scale * logit + bias) is applied only when ALL of the following hold:
+    #   1. RERANK_PLATT_SCALE and RERANK_PLATT_BIAS are set,
+    #   2. RERANK_CALIBRATION_APPROVED is true,
+    #   3. RERANK_CALIBRATION_DATASET_REFERENCE names the labeled dataset used.
+    # There is no default calibration: the synthetic seed set in
+    # app/services/rerank_calibration_seed.py is development data, not evidence.
+    # With the gate closed, routing reports raw scores only and selects nobody.
+    rerank_calibration_approved: bool = Field(default=False)
+    rerank_calibration_dataset_reference: str = Field(default="")
+    rerank_platt_scale: float | None = Field(default=None, gt=0.0)
+    rerank_platt_bias: float | None = Field(default=None)
+    routing_max_recipients: int = Field(default=5, ge=1, le=50)
+    # Comma-separated industry categories excluded by the Stage 1 metadata filter.
+    routing_blocked_industries: str = Field(default="")
 
     # Security
     webhook_secret: SecretStr = Field(default=SecretStr(""))

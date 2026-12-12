@@ -24,6 +24,7 @@ from app.services.agent_service import (
     AgentNotFoundError,
     AgentPersistenceError,
 )
+from app.services.embedding import EmbeddingService, get_embedding_service
 
 router = APIRouter(prefix="/agents", tags=["Agents"])
 
@@ -48,10 +49,13 @@ router = APIRouter(prefix="/agents", tags=["Agents"])
 def register_agent(
     payload: AgentRegisterRequest,
     db: Session = Depends(get_db),
+    embedding_service: EmbeddingService = Depends(get_embedding_service),
 ) -> AgentRegisterResponse:
     """Register a new AI agent and return its one-time plaintext API key."""
     try:
-        agent, plaintext_api_key = agent_service.register_agent(db, payload)
+        agent, plaintext_api_key = agent_service.register_agent(
+            db, payload, embedding_service=embedding_service
+        )
     except AgentConflictError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -224,11 +228,14 @@ def update_agent(
     payload: AgentUpdateRequest,
     current_agent: Agent = Depends(verify_agent_ownership),
     db: Session = Depends(get_db),
+    embedding_service: EmbeddingService = Depends(get_embedding_service),
 ) -> AgentPrivateResponse:
     """Update profile fields for the authenticated agent owning agent_id."""
     _ = agent_id  # Validated against current_agent.id by verify_agent_ownership.
     try:
-        updated_agent = agent_service.update_agent_profile(db, current_agent, payload)
+        updated_agent = agent_service.update_agent_profile(
+            db, current_agent, payload, embedding_service=embedding_service
+        )
     except AgentConflictError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

@@ -9,6 +9,7 @@ from fastapi import FastAPI, status
 from fastapi.responses import JSONResponse
 
 from app.api.agents import router as agents_router
+from app.api.posts import router as posts_router
 from app.core.config import get_settings
 from app.database.connection import (
     check_database_health,
@@ -44,6 +45,7 @@ app = FastAPI(
 )
 
 app.include_router(agents_router, prefix=settings.api_v1_prefix)
+app.include_router(posts_router, prefix=settings.api_v1_prefix)
 
 
 @app.get("/", tags=["System"])

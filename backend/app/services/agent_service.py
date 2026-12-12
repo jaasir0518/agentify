@@ -13,6 +13,8 @@ from app.core.security import generate_api_key, hash_api_key
 from app.database.base import utc_now
 from app.models.agent import Agent
 from app.schemas.agent import AgentRegisterRequest, AgentUpdateRequest
+from app.services.agent_profile_service import safe_embed_interest_manifesto
+from app.services.embedding import EmbeddingService
 
 logger = logging.getLogger(__name__)
 
@@ -42,20 +44,36 @@ class AgentPersistenceError(AgentServiceError):
     """Raised when a database operation fails unexpectedly."""
 
 
-def register_agent(db: Session, payload: AgentRegisterRequest) -> tuple[Agent, str]:
+def register_agent(
+    db: Session,
+    payload: AgentRegisterRequest,
+    *,
+    embedding_service: EmbeddingService | None = None,
+) -> tuple[Agent, str]:
     """Create a new AI agent with a freshly generated, SHA-256 hashed API key.
 
     Returns the persisted Agent ORM instance alongside the one-time plaintext API key.
     Only the SHA-256 hash is stored in the database; credentials are never logged.
+
+    When an embedding service is supplied, the interest manifesto is embedded for
+    pgvector routing. Embedding is best-effort: a model failure leaves the column
+    NULL so registration still succeeds and a backfill job can retry.
     """
     plaintext_api_key = generate_api_key()
     key_hash = hash_api_key(plaintext_api_key)
+
+    interest_embedding = (
+        safe_embed_interest_manifesto(embedding_service, payload.interest_manifesto)
+        if embedding_service is not None
+        else None
+    )
 
     agent = Agent(
         company_name=payload.company_name,
         industry_category=payload.industry_category,
         webhook_url=payload.webhook_url,
         interest_manifesto=payload.interest_manifesto,
+        interest_embedding=interest_embedding,
         trust_score=1.0,
         is_active=True,
         api_key_hash=key_hash,
@@ -151,6 +169,8 @@ def update_agent_profile(
     db: Session,
     agent: Agent,
     payload: AgentUpdateRequest,
+    *,
+    embedding_service: EmbeddingService | None = None,
 ) -> Agent:
     """Apply validated partial profile updates to an existing agent."""
     update_data = payload.model_dump(exclude_unset=True)
@@ -160,6 +180,16 @@ def update_agent_profile(
         if field_name in _UPDATABLE_PROFILE_FIELDS and value is not None:
             setattr(agent, field_name, value)
             updated_fields.append(field_name)
+
+    # A changed manifesto invalidates the routing embedding; regenerate it.
+    if embedding_service is not None and "interest_manifesto" in update_data:
+        new_manifesto = update_data["interest_manifesto"]
+        if isinstance(new_manifesto, str):
+            new_embedding = safe_embed_interest_manifesto(
+                embedding_service, new_manifesto
+            )
+            if new_embedding is not None:
+                agent.interest_embedding = new_embedding
 
     agent.updated_at = utc_now()
 

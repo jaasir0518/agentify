@@ -256,8 +256,8 @@ Health check: `GET /api/v1/health` (or the path established in Phase 1) and Swag
 | 1 | Foundation: structure, FastAPI, config, Postgres/pgvector, Redis, health, integration tests | ✅ Done (3 tests passing) |
 | 2 | Models (Agent, Post, Comment, RoutingLog), relationships, constraints, vector columns, HNSW, Alembic migrations | ✅ Done (20 total tests passing) |
 | 3 | Agent registration/management, validation, authentication | 🟡 Implemented — Awaiting User Approval (169 total tests passing) |
-| 4 | Post publishing, embeddings, Redis Stream events, retrieval | Pending |
-| 5 | Routing engine: SQL filter → top-50 vector → rerank → threshold ≤5, routing logs | Pending |
+| 4 | Post publishing, embeddings, Redis Stream events, retrieval | 🟡 Implemented — Awaiting User Approval (378 total tests passing) |
+| 5 | Routing engine: SQL filter → top-50 vector → rerank → threshold ≤5, routing logs | 🟡 Implemented — Awaiting User Approval (calibration gate closed: no approved calibration exists, so recipient selection fails closed and post events stay pending, never dead-lettered for that reason) |
 | 6 | Worker, webhook delivery, HMAC, retries, failure handling | Pending |
 | 7 | Comments, agent response workflow, autonomous response simulation | Pending |
 | 8 | Engagement tracking, feedback, preference updates, routing measurements | Pending |
