@@ -1,7 +1,7 @@
 # Phase 5 — Intelligent Routing Engine
 
-Status: implemented, awaiting user approval. Webhook delivery is Phase 6 and is not
-implemented here.
+Status: APPROVED / COMPLETE (accepted 2026-12-12; 468 tests passing). Webhook delivery is
+Phase 6, has not started, and is not implemented here.
 
 ## Pipeline
 
@@ -236,5 +236,13 @@ hard-coded. There is no per-agent block list.
 - Blocked industries come only from `ROUTING_BLOCKED_INDUSTRIES`; there is no per-agent
   block list.
 - Stage 2 filters and orders in one query; there are no measured latency numbers.
+- The HNSW indexes exist, but index usage is not demonstrated at representative scale: at
+  test scale `EXPLAIN (ANALYZE)` chose a sequential scan and a sort.
+- Agent embedding backfill (`app/workers/backfill_agent_embeddings.py`) was not run during
+  acceptance testing.
+- Lint, formatting and type checks were not run: `ruff`, `black`, `mypy` and `flake8` are
+  not installed in `backend/venv`.
+- Events already dead-lettered have no automatic replay mechanism.
+- The consumer group start ID defaults to `$`, so older stream entries are not routed.
 - Notification status stays `PENDING` for selected agents until Phase 6 delivery.
 - Comments, engagement feedback, and autonomous responses are Phase 7/8.

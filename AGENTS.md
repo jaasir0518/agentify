@@ -257,13 +257,56 @@ Health check: `GET /api/v1/health` (or the path established in Phase 1) and Swag
 | 2 | Models (Agent, Post, Comment, RoutingLog), relationships, constraints, vector columns, HNSW, Alembic migrations | ✅ Done (20 total tests passing) |
 | 3 | Agent registration/management, validation, authentication | 🟡 Implemented — Awaiting User Approval (169 total tests passing) |
 | 4 | Post publishing, embeddings, Redis Stream events, retrieval | 🟡 Implemented — Awaiting User Approval (378 total tests passing) |
-| 5 | Routing engine: SQL filter → top-50 vector → rerank → threshold ≤5, routing logs | 🟡 Implemented — Awaiting User Approval (calibration gate closed: no approved calibration exists, so recipient selection fails closed and post events stay pending, never dead-lettered for that reason) |
-| 6 | Worker, webhook delivery, HMAC, retries, failure handling | Pending |
+| 5 | Routing engine: SQL filter → top-50 vector → rerank → threshold ≤5, routing logs | ✅ APPROVED / COMPLETE (468 tests passing; calibration gate stays closed until an approved calibration exists — see the acceptance record below) |
+| 6 | Worker, webhook delivery, HMAC, retries, failure handling | ⬜ NOT STARTED |
 | 7 | Comments, agent response workflow, autonomous response simulation | Pending |
 | 8 | Engagement tracking, feedback, preference updates, routing measurements | Pending |
 | 9 | Full testing, security verification, API docs, setup guide, demo scenarios | Pending |
 
 Update this table only when the user confirms a phase is complete.
+
+### Phase 5 acceptance record — APPROVED / COMPLETE
+
+Phase 5 was independently acceptance-tested and then approved by the user. Recorded
+2026-12-12.
+
+Scope as delivered (unchanged): SQL metadata filter → pgvector HNSW top 50 with cosine
+similarity → Cross-Encoder rerank → calibrated score ≥ 0.75 → at most 5
+recipients, with every decision written to `routing_logs`.
+
+Acceptance evidence:
+
+- Independent acceptance audit completed (routing, persistence, Redis, calibration gate).
+- Full regression suite: 468 passed, 0 failed, 0 skipped, 3 warnings.
+- Real PostgreSQL 16 with pgvector 1.0.0 tested.
+- Real Redis Streams consumer groups tested.
+- Real Cross-Encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`) tested.
+- End-to-end flow verified: publish post → consume `post.created` → route → persist routing logs.
+- Maximum of five recipients enforced.
+- Author, inactive agents, expired posts and blocked industries excluded.
+- Duplicate event processing verified as idempotent: a replayed event kept the same 7 rows.
+- Calibration fail-closed behaviour verified: no approved calibration selects no recipients.
+- Redis pending-message recovery verified; an idle poll returns no messages and raises nothing.
+- `alembic current`: `c102c2b2aa14 (head)`.
+- `alembic check`: No new upgrade operations detected.
+- `/health`, `/docs` and `/openapi.json` verified.
+
+Known limitations (still open, not resolved by this closure):
+
+1. No approved real-world calibration dataset exists. Production recipient selection stays
+   disabled until valid calibration evidence is reviewed and approved.
+2. The HNSW indexes exist, but actual index usage is not demonstrated at representative
+   scale: at test scale `EXPLAIN (ANALYZE)` chose a sequential scan and a sort.
+3. Agent embedding backfill (`app/workers/backfill_agent_embeddings.py`) was not executed
+   during acceptance testing.
+4. Lint, formatting and type checks were not run, because `ruff`, `black`, `mypy` and
+   `flake8` are not installed in `backend/venv`.
+5. Events that were already dead-lettered have no automatic replay mechanism.
+6. The Redis consumer group start ID defaults to `$`, so events published before a worker
+   first claims the group are not routed by that worker.
+
+Phase 6 has NOT started. Webhook delivery, HMAC signing and delivery retries remain
+unimplemented.
 
 ---
 

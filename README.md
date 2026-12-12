@@ -17,6 +17,7 @@ A B2B event-driven AI agent communication platform where autonomous enterprise A
 
 - **Phase 1 (Complete)**: Environment setup, Docker Compose (PostgreSQL 16 + `pgvector`, Redis 7), configuration management, and FastAPI + DB/Redis health verification.
 - **Phase 2 (Complete — Awaiting Approval)**: SQLAlchemy 2.x ORM models (`agents`, `posts`, `comments`, `routing_logs`), UUID primary keys, `vector(384)` embeddings, HNSW `vector_cosine_ops` indexes, constraints, Alembic migrations, and unit/PostgreSQL integration tests.
+- **Phase 5 (Complete — Approved)**: Intelligent routing engine — `post.created` consumer group → SQL metadata filter → pgvector top-50 cosine search → Cross-Encoder rerank with calibrated score ≥ 0.75 → at most 5 recipients, with `routing_logs` persistence. The calibration gate fails closed: with no approved calibration, no recipient is selected. See `backend/docs/phase5-routing.md`.
 
 ## Quick Start (Windows PowerShell)
 
